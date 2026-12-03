@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eff2e9">
+  <meta name="description" content="Set your cadence and run to a steady beat with Stride, a simple running metronome.">
+  <title>Stride — Running Metronome</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #eff2e9;
+      --ink: #14251c;
+      --muted: #4c6052;
+      --panel: #15291f;
+      --panel-ink: #f6f8f0;
+      --panel-muted: #b4c8b7;
+      --line: #40584a;
+      --accent: #d6fa85;
+      font-family: "Avenir Next", system-ui, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: radial-gradient(ellipse at 50% 36%, #fafbf6 12%, transparent 72%), var(--page);
+    }
+
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
+
+    .masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 19px 0;
+      width: calc(100% - 48px);
+      border-bottom: 1px solid #d5ded2;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.125rem;
+      font-weight: 800;
+      letter-spacing: -.04em;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--panel);
+    }
+
+    .brand-mark span {
+      width: 3px;
+      height: var(--height);
+      border-radius: 2px;
+      background: var(--accent);
+      transform: skewX(-12deg);
+    }
+
+    .product-label, .eyebrow, .unit {
+      font-size: .6875rem;
+      font-weight: 750;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .product-label { color: var(--muted); }
+
+    main {
+      width: min(100% - 40px, 520px);
+      margin: 0 auto;
+      padding: clamp(32px, 6vh, 66px) 0 24px;
+    }
+
+    .intro { text-align: center; }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2.25rem, 8.8vw, 4.375rem);
+      font-weight: 800;
+      letter-spacing: -.075em;
+      line-height: 1.05;
+    }
+
+    .intro p {
+      margin: 12px 0 26px;
+      color: var(--muted);
+      font-size: clamp(.93rem, 3.8vw, 1.0625rem);
+      line-height: 1.45;
+    }
+
+    .metronome {
+      padding: clamp(18px, 5vw, 29px);
+      border: 1px solid #30483a;
+      border-radius: 26px;
+      background: radial-gradient(ellipse at 48% 13%, #233d2d, var(--panel) 68%);
+      box-shadow: 0 18px 40px #1b392626, inset 0 1px #ffffff0d;
+      color: var(--panel-ink);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .eyebrow {
+      margin: 0;
+      color: var(--panel-muted);
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0;
+      color: var(--panel-muted);
+      font-size: .75rem;
+      font-weight: 650;
+    }
+
+    .status::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #93a99b;
+    }
+
+    [data-playing="true"] .status { color: var(--accent); }
+    [data-playing="true"] .status::before {
+      background: var(--accent);
+      box-shadow: 0 0 9px #d6fa8580;
+    }
+
+    .tempo {
+      display: grid;
+      grid-template-columns: 48px 1fr 48px;
+      align-items: center;
+      gap: 8px;
+      width: min(100%, 328px);
+      margin: 13px auto 0;
+    }
+
+    .adjust, .preset {
+      border: 1px solid var(--line);
+      background: #ffffff06;
+      color: var(--panel-ink);
+    }
+
+    .adjust {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      font-size: 1.5rem;
+      line-height: 1;
+    }
+
+    .adjust:disabled {
+      opacity: .4;
+      cursor: default;
+    }
+
+    .readout { text-align: center; }
+
+    .bpm {
+      display: block;
+      font-size: clamp(4.1rem, 16vw, 5.75rem);
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -.07em;
+      line-height: .98;
+    }
+
+    .unit {
+      display: block;
+      margin-top: 5px;
+      color: var(--panel-muted);
+    }
+
+    .wave {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(5px, 1.8vw, 10px);
+      height: 49px;
+      margin: 3px auto 6px;
+    }
+
+    .wave span {
+      width: 3px;
+      height: var(--height);
+      border-radius: 4px;
+      background: #587462;
+    }
+
+    .wave .peak { background: #91ae89; }
+    [data-playing="true"] .wave .peak {
+      background: var(--accent);
+      transform: scaleY(calc(1 + var(--pulse, 0) * .35));
+    }
+
+    .slider {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      color: var(--panel-muted);
+      font-size: .75rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slider input {
+      appearance: none;
+      width: 100%;
+      min-width: 0;
+      height: 32px;
+      margin: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .slider input::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 8px;
+      background: linear-gradient(to right, var(--accent) var(--progress), var(--line) var(--progress));
+    }
+
+    .slider input::-moz-range-track {
+      height: 5px;
+      border-radius: 8px;
+      background: linear-gradient(to right, var(--accent) var(--progress), var(--line) var(--progress));
+    }
+
+    .slider input::-webkit-slider-thumb {
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      margin-top: -6px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .slider input::-moz-range-thumb {
+      width: 17px;
+      height: 17px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 8px 0 16px;
+    }
+
+    .preset {
+      min-height: 44px;
+      padding: 0 4px;
+      border-radius: 10px;
+      font-size: .875rem;
+      font-weight: 700;
+    }
+
+    .preset[aria-pressed="true"] {
+      border-color: #91ac62;
+      background: #d6fa8519;
+      color: var(--accent);
+    }
+
+    .playback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 56px;
+      padding: 12px;
+      border: 0;
+      border-radius: 13px;
+      background: var(--accent);
+      color: var(--ink);
+      font-weight: 800;
+    }
+
+    .play-icon {
+      width: 12px;
+      height: 14px;
+      border-block: 7px solid transparent;
+      border-left: 11px solid currentColor;
+    }
+
+    [data-playing="true"] .play-icon {
+      border: solid currentColor;
+      border-width: 0 4px;
+      border-radius: 1px;
+    }
+
+    .background-note {
+      margin: 18px 0 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: .8125rem;
+      line-height: 1.5;
+    }
+
+    @media (hover: hover) {
+      .adjust:not(:disabled):hover, .preset:hover { background: #ffffff16; }
+      .playback:hover { background: #e2ffa3; }
+    }
+
+    @media (max-width: 360px) {
+      .masthead { width: calc(100% - 36px); }
+      main { width: calc(100% - 28px); }
+    }
+  </style>
+  <script>
+    window.va = window.va || function () {
+      (window.vaq = window.vaq || []).push(arguments);
+    };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <span style="--height: 9px"></span>
+        <span style="--height: 16px"></span>
+        <span style="--height: 12px"></span>
+      </span>
+      Stride
+    </div>
+    <span class="product-label">Running metronome</span>
+  </header>
+
+  <main>
+    <div class="intro">
+      <h1>Run to the beat.</h1>
+      <p>Set your cadence and take one step per beat.</p>
+    </div>
+
+    <section class="metronome" aria-labelledby="cadence-heading" data-playing="false">
+      <div class="panel-header">
+        <h2 class="eyebrow" id="cadence-heading">Cadence</h2>
+        <p class="status" id="status" role="status">Ready</p>
+      </div>
+
+      <div class="tempo">
+        <button class="adjust" id="slower" type="button" aria-label="Decrease cadence by 1 BPM">−</button>
+        <div class="readout">
+          <span class="bpm" id="bpm">170</span>
+          <span class="unit">BPM</span>
+        </div>
+        <button class="adjust" id="faster" type="button" aria-label="Increase cadence by 1 BPM">+</button>
+      </div>
+
+      <div class="wave" aria-hidden="true">
+        <span style="--height: 4px"></span>
+        <span style="--height: 8px"></span>
+        <span style="--height: 12px"></span>
+        <span style="--height: 7px"></span>
+        <span style="--height: 19px"></span>
+        <span style="--height: 11px"></span>
+        <span style="--height: 23px"></span>
+        <span class="peak" style="--height: 15px"></span>
+        <span class="peak" style="--height: 26px"></span>
+        <span class="peak" style="--height: 33px"></span>
+        <span class="peak" style="--height: 26px"></span>
+        <span class="peak" style="--height: 15px"></span>
+        <span style="--height: 23px"></span>
+        <span style="--height: 11px"></span>
+        <span style="--height: 19px"></span>
+        <span style="--height: 7px"></span>
+        <span style="--height: 12px"></span>
+        <span style="--height: 8px"></span>
+        <span style="--height: 4px"></span>
+      </div>
+
+      <div class="slider">
+        <span aria-hidden="true">100</span>
+        <input id="cadence" type="range" min="100" max="220" step="1" value="170"
+          aria-labelledby="cadence-heading" aria-valuetext="170 BPM" style="--progress: 58.33%">
+        <span aria-hidden="true">220</span>
+      </div>
+
+      <div class="presets" role="group" aria-label="Cadence presets">
+        <button class="preset" type="button" data-bpm="150" aria-label="150 BPM" aria-pressed="false">150</button>
+        <button class="preset" type="button" data-bpm="160" aria-label="160 BPM" aria-pressed="false">160</button>
+        <button class="preset" type="button" data-bpm="170" aria-label="170 BPM" aria-pressed="true">170</button>
+        <button class="preset" type="button" data-bpm="180" aria-label="180 BPM" aria-pressed="false">180</button>
+      </div>
+
+      <button class="playback" id="playback" type="button">
+        <span class="play-icon" aria-hidden="true"></span>
+        <span id="playback-label">Start</span>
+      </button>
+      <audio id="beat" loop preload="none" hidden></audio>
+    </section>
+
+    <p class="background-note">Background and lock-screen playback depend on your browser.</p>
+    <noscript><p class="background-note">Enable JavaScript to play the metronome.</p></noscript>
+  </main>
+
+  <script>
+    const panel = document.querySelector(".metronome");
+    const audio = document.querySelector("#beat");
+    const slider = document.querySelector("#cadence");
+    const readout = document.querySelector("#bpm");
+    const slower = document.querySelector("#slower");
+    const faster = document.querySelector("#faster");
+    const presets = document.querySelectorAll(".preset");
+    const status = document.querySelector("#status");
+    const playback = document.querySelector("#playback");
+    const playbackLabel = document.querySelector("#playback-label");
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const mediaSession = navigator.mediaSession;
+    const minBpm = Number(slider.min);
+    const maxBpm = Number(slider.max);
+    const trackBpm = 160;
+
+    let frame = 0;
+    let started = false;
+    let failed = false;
+
+    function createBeatTrack() {
+      // A native audio loop keeps time even when the page's JavaScript is suspended.
+      const sampleRate = 24000;
+      const samplesPerBeat = sampleRate * 60 / trackBpm;
+      const samples = new Int16Array(samplesPerBeat * 256);
+      const click = new Int16Array(Math.round(sampleRate * .042));
+
+      for (let i = 0; i < click.length; i++) {
+        const time = i / sampleRate;
+        const envelope = Math.min(1, i / 36) * (1 - i / click.length) ** 4;
+        const tone = .76 * Math.sin(2 * Math.PI * 1000 * time)
+          + .24 * Math.sin(2 * Math.PI * 1680 * time);
+        click[i] = Math.round(26000 * tone * envelope);
+      }
+
+      for (let offset = 0; offset < samples.length; offset += samplesPerBeat) {
+        samples.set(click, offset);
+      }
+
+      const header = new ArrayBuffer(44);
+      const wav = new DataView(header);
+      wav.setUint32(0, 0x52494646); // RIFF
+      wav.setUint32(4, 36 + samples.byteLength, true);
+      wav.setUint32(8, 0x57415645); // WAVE
+      wav.setUint32(12, 0x666d7420); // fmt
+      wav.setUint32(16, 16, true);
+      wav.setUint16(20, 1, true); // PCM
+      wav.setUint16(22, 1, true); // Mono
+      wav.setUint32(24, sampleRate, true);
+      wav.setUint32(28, sampleRate * 2, true);
+      wav.setUint16(32, 2, true);
+      wav.setUint16(34, 16, true);
+      wav.setUint32(36, 0x64617461); // data
+      wav.setUint32(40, samples.byteLength, true);
+      return URL.createObjectURL(new Blob([header, samples], { type: "audio/wav" }));
+    }
+
+    function updateMediaTitle() {
+      if (mediaSession && "MediaMetadata" in window) {
+        mediaSession.metadata = new MediaMetadata({
+          title: `Stride · ${slider.value} BPM`,
+          artist: "Running metronome"
+        });
+      }
+    }
+
+    function setCadence(value) {
+      slider.value = Math.min(maxBpm, Math.max(minBpm, value));
+      const bpm = slider.valueAsNumber;
+      readout.textContent = bpm;
+      slider.setAttribute("aria-valuetext", `${bpm} BPM`);
+      slider.style.setProperty("--progress", `${100 * (bpm - minBpm) / (maxBpm - minBpm)}%`);
+      slower.disabled = bpm === minBpm;
+      faster.disabled = bpm === maxBpm;
+      for (const preset of presets) {
+        preset.setAttribute("aria-pressed", String(Number(preset.dataset.bpm) === bpm));
+      }
+      audio.defaultPlaybackRate = bpm / trackBpm;
+      audio.playbackRate = audio.defaultPlaybackRate;
+      if (started) updateMediaTitle();
+    }
+
+    function drawPulse() {
+      const phase = (audio.currentTime * trackBpm / 60) % 1;
+      panel.style.setProperty("--pulse", Math.max(0, 1 - phase * 3));
+      frame = requestAnimationFrame(drawPulse);
+    }
+
+    function refreshPulse() {
+      cancelAnimationFrame(frame);
+      panel.style.removeProperty("--pulse");
+      if (!audio.paused && !failed && !document.hidden && !reduceMotion.matches) {
+        frame = requestAnimationFrame(drawPulse);
+      }
+    }
+
+    function syncPlayback() {
+      const playing = !audio.paused && !failed;
+      panel.dataset.playing = String(playing);
+      playbackLabel.textContent = playing ? "Pause" : "Start";
+      const message = failed ? "Audio unavailable" : playing ? "Playing" : started ? "Paused" : "Ready";
+      if (status.textContent !== message) status.textContent = message;
+      if (mediaSession && started) mediaSession.playbackState = playing ? "playing" : "paused";
+      refreshPulse();
+    }
+
+    function reportAudioError() {
+      failed = true;
+      audio.pause();
+      syncPlayback();
+    }
+
+    async function startPlayback() {
+      failed = false;
+      try {
+        if (!audio.hasAttribute("src")) audio.src = createBeatTrack();
+        if (audio.error) audio.load();
+        if (navigator.audioSession) navigator.audioSession.type = "playback";
+        await audio.play();
+      } catch (error) {
+        if (error.name !== "AbortError") reportAudioError();
+      }
+    }
+
+    audio.preservesPitch = false;
+    setCadence(slider.valueAsNumber);
+    slider.addEventListener("input", () => setCadence(slider.valueAsNumber));
+    slower.addEventListener("click", () => setCadence(slider.valueAsNumber - 1));
+    faster.addEventListener("click", () => setCadence(slider.valueAsNumber + 1));
+    for (const preset of presets) {
+      preset.addEventListener("click", () => setCadence(Number(preset.dataset.bpm)));
+    }
+
+    playback.addEventListener("click", () => {
+      if (audio.paused) startPlayback();
+      else audio.pause();
+    });
+    audio.addEventListener("play", () => {
+      started = true;
+      updateMediaTitle();
+      syncPlayback();
+    });
+    audio.addEventListener("pause", syncPlayback);
+    audio.addEventListener("error", reportAudioError);
+    document.addEventListener("visibilitychange", refreshPulse);
+    reduceMotion.addEventListener("change", refreshPulse);
+
+    if (mediaSession) {
+      mediaSession.setActionHandler("play", startPlayback);
+      mediaSession.setActionHandler("pause", () => audio.pause());
+    }
+  </script>
+</body>
+</html>
