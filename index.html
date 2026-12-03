@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#eff2e9">
-  <meta name="description" content="Set your cadence and run to a steady beat with Stride, a simple running metronome.">
-  <title>Stride — Running Metronome</title>
+  <meta name="description" content="Set your cadence and run to a steady beat with bpmrun, a simple running metronome.">
+  <title>bpmrun — Running Metronome</title>
   <style>
     :root {
       color-scheme: light;
@@ -353,7 +353,7 @@
         <span style="--height: 16px"></span>
         <span style="--height: 12px"></span>
       </span>
-      Stride
+      bpmrun
     </div>
     <span class="product-label">Running metronome</span>
   </header>
@@ -487,7 +487,7 @@
     function updateMediaTitle() {
       if (mediaSession && "MediaMetadata" in window) {
         mediaSession.metadata = new MediaMetadata({
-          title: `Stride · ${slider.value} BPM`,
+          title: `bpmrun · ${slider.value} BPM`,
           artist: "Running metronome"
         });
       }
