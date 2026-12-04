@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#eff2e9">
   <meta name="description" content="Set your cadence and run to a steady beat with bpmrun, a simple running metronome.">
   <title>bpmrun — Running Metronome</title>
@@ -17,14 +17,23 @@
       --panel-muted: #b4c8b7;
       --line: #40584a;
       --accent: #d6fa85;
+      --metronome-padding: clamp(16px, 5vw, 24px);
+      --preset-width: 56px;
+      --preset-gap: 8px;
       font-family: "Avenir Next", system-ui, sans-serif;
+      scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom));
     }
 
     *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
 
     body {
+      display: flex;
+      flex-direction: column;
       margin: 0;
       min-height: 100vh;
+      min-height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
       color: var(--ink);
       background: radial-gradient(ellipse at 50% 36%, #fafbf6 12%, transparent 72%), var(--page);
     }
@@ -33,29 +42,29 @@
     button { cursor: pointer; }
 
     :focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid #547138;
       outline-offset: 4px;
     }
 
+    .metronome :focus-visible { outline-color: var(--accent); }
+
     .masthead {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
       max-width: 1080px;
       margin: 0 auto;
-      padding: 19px 0;
-      width: calc(100% - 48px);
+      padding: 12px 0;
+      width: calc(100% - 32px);
       border-bottom: 1px solid #d5ded2;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
-      font-size: 1.125rem;
-      font-weight: 800;
-      letter-spacing: -.04em;
+      gap: 9px;
+      font-family: system-ui, sans-serif;
+      font-size: 1.1875rem;
+      font-weight: 700;
+      letter-spacing: -.025em;
+      line-height: 1.15;
     }
 
     .brand-mark {
@@ -66,7 +75,8 @@
       width: 34px;
       height: 34px;
       border-radius: 10px;
-      background: var(--panel);
+      background: linear-gradient(155deg, #294637, var(--panel) 75%);
+      box-shadow: inset 0 1px #ffffff18;
     }
 
     .brand-mark span {
@@ -77,40 +87,612 @@
       transform: skewX(-12deg);
     }
 
-    .product-label, .eyebrow, .unit {
-      font-size: .6875rem;
-      font-weight: 750;
-      letter-spacing: .16em;
-      text-transform: uppercase;
+    .bottom-bar {
+      position: sticky;
+      bottom: 0;
+      z-index: 1;
+      flex-shrink: 0;
+      padding: 21px 16px calc(12px + env(safe-area-inset-bottom));
+      background: linear-gradient(transparent, var(--page) 54%);
     }
 
-    .product-label { color: var(--muted); }
+    .bottom-nav {
+      --dock-top: #233a2c;
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      max-width: 400px;
+      margin: 0 auto;
+      padding: 8px 10px 7px;
+      border: 1px solid #2d4838;
+      border-radius: 28px;
+      background: linear-gradient(var(--dock-top), var(--panel));
+      box-shadow: 0 9px 24px #14251c33, inset 0 1px #ffffff14;
+    }
+
+    .bottom-nav::before, .bottom-nav::after {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      content: "";
+    }
+
+    .bottom-nav::before {
+      top: -28px;
+      width: 80px;
+      height: 30px;
+      border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+      background: var(--dock-top);
+    }
+
+    .bottom-nav::after {
+      top: -12px;
+      width: 94px;
+      height: 14px;
+      background:
+        radial-gradient(ellipse 14px 13px at top left, transparent 92%, var(--dock-top) 100%) left / 14px 14px no-repeat,
+        radial-gradient(ellipse 14px 13px at top right, transparent 92%, var(--dock-top) 100%) right / 14px 14px no-repeat;
+    }
+
+    .page-link {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-rows: 36px auto;
+      place-items: center;
+      gap: 2px;
+      min-height: 58px;
+      padding: 4px 2px 5px;
+      border-radius: 18px;
+      color: var(--panel-muted);
+      text-decoration: none;
+      font-size: .75rem;
+      font-weight: 700;
+    }
+
+    .page-link[aria-current="page"] {
+      background: #ffffff15;
+      color: var(--panel-ink);
+    }
+
+    .page-link[aria-current="page"] .nav-label { color: var(--accent); }
+
+    .page-link--metronome {
+      grid-template-rows: 52px auto;
+      margin-top: -22px;
+      padding-top: 0;
+    }
+
+    .page-link--metronome[aria-current="page"] { background: transparent; }
+
+    .bottom-nav :focus-visible {
+      outline-color: var(--accent);
+      outline-offset: 2px;
+    }
+
+    .nav-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+    }
+
+    .nav-icon--splits {
+      position: relative;
+      width: 17px;
+      height: 17px;
+      margin-top: 3px;
+      border: 1.5px solid currentColor;
+      border-radius: 50%;
+    }
+
+    .nav-icon--splits::before, .nav-icon--splits::after {
+      position: absolute;
+      background: currentColor;
+      content: "";
+    }
+
+    .nav-icon--splits::before {
+      top: -5px;
+      width: 7px;
+      height: 2px;
+      border-radius: 2px;
+    }
+
+    .nav-icon--splits::after {
+      bottom: 50%;
+      left: calc(50% - 1px);
+      width: 2px;
+      height: 5px;
+      transform: rotate(35deg);
+      transform-origin: bottom center;
+      border-radius: 2px;
+    }
+
+    .nav-icon--beat {
+      --icon-face: #324b3b;
+      width: 52px;
+      height: 52px;
+      border: 1px solid #507156;
+      border-radius: 50%;
+      background: var(--icon-face);
+      color: var(--accent);
+    }
+
+    [aria-current="page"] .nav-icon--beat {
+      --icon-face: #d9f88e;
+      border-color: #cfe984;
+      background: linear-gradient(155deg, #eaffb5, #c9ee73);
+      color: var(--ink);
+    }
+
+    .metronome-glyph {
+      position: relative;
+      width: 24px;
+      height: 26px;
+    }
+
+    .metronome-glyph::before, .metronome-glyph::after {
+      position: absolute;
+      clip-path: polygon(32% 0, 68% 0, 100% 100%, 0 100%);
+      content: "";
+    }
+
+    .metronome-glyph::before {
+      inset: 4px 1px 0;
+      background: currentColor;
+    }
+
+    .metronome-glyph::after {
+      inset: 6px 4px 2px;
+      background: var(--icon-face);
+    }
+
+    .metronome-needle {
+      position: absolute;
+      z-index: 1;
+      bottom: 3px;
+      left: calc(50% - 1px);
+      width: 2px;
+      height: 21px;
+      transform: rotate(28deg);
+      transform-origin: bottom center;
+      border-radius: 2px;
+      background: currentColor;
+    }
+
+    .metronome-needle::before {
+      position: absolute;
+      top: 5px;
+      left: -2px;
+      width: 6px;
+      height: 4px;
+      border-radius: 1px;
+      background: currentColor;
+      content: "";
+    }
+
+    .nav-icon--settings {
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-icon--settings span {
+      position: relative;
+      width: 18px;
+      height: 1.5px;
+      background: currentColor;
+    }
+
+    .nav-icon--settings span::after {
+      position: absolute;
+      top: -2px;
+      left: 4px;
+      width: 2px;
+      height: 5px;
+      border-radius: 1px;
+      background: currentColor;
+      content: "";
+    }
+
+    .nav-icon--settings span:nth-child(2)::after { left: 11px; }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
 
     main {
-      width: min(100% - 40px, 520px);
+      flex: 1 0 auto;
+      width: min(100% - 28px, 520px);
       margin: 0 auto;
-      padding: clamp(32px, 6vh, 66px) 0 24px;
+      padding: 24px 0;
     }
 
-    .intro { text-align: center; }
+    #metronome {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding-bottom: clamp(24px, 7dvh, 64px);
+    }
 
-    h1 {
+    body.tracksplits-open {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    #tracksplits {
+      --stop: #ffc5b8;
+      --stop-ink: #561f18;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      width: 100%;
+      min-height: 0;
+      margin: 0 auto;
+      padding: 0;
+    }
+
+    #tracksplits button { border: 0; }
+    #tracksplits textarea { font-family: inherit; }
+
+    #tracksplits .header {
+      align-items: center;
+      display: flex;
+      gap: 12px;
+      padding: 12px clamp(12px, 4vw, 20px) 10px;
+    }
+
+    #tracksplits .logo {
+      align-items: center;
+      background: transparent;
+      display: grid;
+      flex: 0 0 auto;
+      height: 48px;
+      justify-items: center;
+      position: relative;
+      width: 48px;
+    }
+
+    #tracksplits .logo::before {
+      background: #34523d;
+      border-radius: 6px 6px 4px 4px;
+      box-shadow: 0 -5px 0 -1px #547138;
+      content: "";
+      height: 9px;
+      left: 50%;
+      position: absolute;
+      top: 4px;
+      transform: translateX(-50%);
+      width: 18px;
+      z-index: 0;
+    }
+
+    #tracksplits .logo::after {
+      background: #34523d;
+      border-radius: 999px;
+      content: "";
+      height: 14px;
+      position: absolute;
+      right: 5px;
+      top: 13px;
+      transform: rotate(42deg);
+      width: 8px;
+      z-index: 1;
+    }
+
+    #tracksplits .logo-face {
+      background: linear-gradient(155deg, #eaffb5, var(--accent));
+      border: 3px solid #34523d;
+      border-radius: 50%;
+      box-shadow: 0 4px 8px #1b392626;
+      height: 40px;
+      position: relative;
+      width: 40px;
+      z-index: 2;
+    }
+
+    #tracksplits .logo-hand {
+      background: var(--ink);
+      border-radius: 999px 999px 2px 2px;
+      bottom: 50%;
+      position: absolute;
+      transform: rotate(var(--angle, 0deg));
+      transform-origin: 50% 100%;
+    }
+
+    #tracksplits .logo-hour {
+      height: 9px;
+      left: calc(50% - 1.75px);
+      width: 3.5px;
+    }
+
+    #tracksplits .logo-minute {
+      height: 12px;
+      left: calc(50% - 1.25px);
+      width: 2.5px;
+    }
+
+    #tracksplits .splits-brand {
+      min-width: 0;
+    }
+
+    #tracksplits .brand-title {
       margin: 0;
-      font-size: clamp(2.25rem, 8.8vw, 4.375rem);
-      font-weight: 800;
-      letter-spacing: -.075em;
-      line-height: 1.05;
+      font-family: system-ui, sans-serif;
+      font-size: clamp(1.5rem, 6vw, 1.875rem);
+      font-weight: 700;
+      letter-spacing: -.025em;
+      line-height: 1.12;
     }
 
-    .intro p {
-      margin: 12px 0 26px;
+    #tracksplits .brand-count {
       color: var(--muted);
-      font-size: clamp(.93rem, 3.8vw, 1.0625rem);
-      line-height: 1.45;
+      font-size: .875rem;
+      font-weight: 600;
+      margin-top: 3px;
+    }
+
+    #tracksplits .runner-list {
+      display: grid;
+      align-content: start;
+      flex: 1 1 auto;
+      min-height: 0;
+      gap: 10px;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+      padding: 6px clamp(10px, 4vw, 20px) 92px;
+      scroll-padding-bottom: 92px;
+      position: relative;
+    }
+
+    #tracksplits .runner-item {
+      position: relative;
+      transition: transform 180ms cubic-bezier(0.22, 0.8, 0.28, 1);
+      z-index: 1;
+    }
+
+    #tracksplits .runner-item.dragging {
+      pointer-events: none;
+      transition: none;
+      z-index: 10;
+    }
+
+    #tracksplits .runner-item.dragging .runner-card {
+      box-shadow: 0 6px 10px rgba(0, 0, 0, 0.28);
+    }
+
+    #tracksplits .runner-card {
+      align-items: center;
+      background: linear-gradient(155deg, #233d2d, var(--panel) 70%);
+      border: 1px solid #30483a;
+      border-radius: 16px;
+      display: flex;
+      gap: 4px;
+      min-height: 72px;
+      padding: 10px 6px;
+      position: relative;
+      transition: box-shadow 180ms ease;
+      width: 100%;
+    }
+
+    #tracksplits .runner-item.open .runner-card {
+      border-bottom-color: transparent;
+      border-radius: 16px 16px 0 0;
+    }
+
+    #tracksplits .runner-item :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    #tracksplits .move-handle {
+      align-items: center;
+      align-self: stretch;
+      background: transparent;
+      display: flex;
+      flex: 0 0 14px;
+      justify-content: center;
+      padding: 0;
+      touch-action: none;
+    }
+
+    #tracksplits .move-dots {
+      display: grid;
+      gap: 3px;
+      pointer-events: none;
+    }
+
+    #tracksplits .move-dots span {
+      background: var(--panel-muted);
+      border-radius: 999px;
+      display: block;
+      height: 3.5px;
+      width: 3.5px;
+    }
+
+    #tracksplits .runner-name {
+      background: transparent;
+      border: 0;
+      caret-color: var(--accent);
+      color: var(--panel-ink);
+      flex: 1 1 auto;
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.22;
+      min-height: 50px;
+      min-width: 38px;
+      overflow-wrap: anywhere;
+      outline: 0;
+      padding: 14px 2px 10px 8px;
+      resize: none;
+      text-align: left;
+      white-space: pre-wrap;
+      width: 0;
+    }
+
+    #tracksplits .time {
+      color: var(--panel-ink);
+      flex: 0 0 8.8ch;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: clamp(1rem, 4.8vw, 1.25rem);
+      font-weight: 650;
+      letter-spacing: 0;
+      line-height: 1;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    #tracksplits .control {
+      align-items: center;
+      border-radius: 10px;
+      color: var(--panel-ink);
+      display: inline-flex;
+      flex: 0 0 auto;
+      font-size: 14px;
+      font-weight: 700;
+      height: 50px;
+      justify-content: center;
+    }
+
+    #tracksplits .start-stop {
+      background: var(--accent);
+      color: var(--ink);
+      width: 48px;
+    }
+
+    #tracksplits .start-stop:focus-visible { outline-color: var(--ink); }
+
+    #tracksplits .start-stop.running {
+      background: var(--stop);
+      color: var(--stop-ink);
+    }
+
+    #tracksplits .reset {
+      background: #ffffff18;
+      width: 44px;
+    }
+
+    #tracksplits .reset svg {
+      display: block;
+      height: 22px;
+      width: 22px;
+    }
+
+    #tracksplits .delete {
+      background: transparent;
+      color: var(--panel-muted);
+      flex: 0 0 28px;
+      font-size: 24px;
+      font-weight: 700;
+      min-height: 44px;
+    }
+
+    #tracksplits .add-runner {
+      align-items: center;
+      background: var(--accent);
+      border: 1px solid #a3c45e;
+      border-radius: 999px;
+      bottom: 16px;
+      box-shadow: 0 7px 16px #14251c33;
+      color: var(--ink);
+      display: flex;
+      font-size: 36px;
+      font-weight: 700;
+      height: 56px;
+      justify-content: center;
+      line-height: 1;
+      position: absolute;
+      right: clamp(12px, 4vw, 20px);
+      width: 56px;
+      z-index: 6;
+    }
+
+    #tracksplits .runner-details {
+      background: var(--panel);
+      border: 1px solid #30483a;
+      border-top: 0;
+      border-color: transparent;
+      border-width: 0;
+      border-radius: 0 0 16px 16px;
+      display: grid;
+      grid-template-rows: 0fr;
+      margin: 0;
+      opacity: 0;
+      overflow: hidden;
+      transform: translateY(-4px);
+      transform-origin: top;
+      transition: grid-template-rows 240ms cubic-bezier(0.22, 0.8, 0.28, 1), opacity 180ms ease, transform 240ms cubic-bezier(0.22, 0.8, 0.28, 1), border-color 180ms ease, border-width 180ms ease;
+    }
+
+    #tracksplits .runner-details.open {
+      border-color: #30483a;
+      border-top-color: transparent;
+      border-width: 0 1px 1px;
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #tracksplits .detail-section {
+      min-height: 0;
+      overflow: hidden;
+      padding: 0 12px;
+      transition: padding 240ms cubic-bezier(0.22, 0.8, 0.28, 1);
+    }
+
+    #tracksplits .runner-details.open .detail-section {
+      padding: 12px;
+    }
+
+    #tracksplits .detail-section + .detail-section {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    #tracksplits .field-group {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    #tracksplits .notes-editor {
+      background: transparent;
+      border: 0;
+      caret-color: var(--accent);
+      color: var(--panel-ink);
+      display: block;
+      outline: 0;
+      padding: 11px 12px;
+      resize: none;
+      width: 100%;
+      line-height: 1.35;
+      min-height: 42px;
+      overflow: hidden;
+    }
+
+    @media (max-width: 390px) {
+      #tracksplits .runner-card {
+        gap: 2px;
+        padding-inline: 5px;
+      }
+
+      #tracksplits .runner-name { padding-left: 4px; }
     }
 
     .metronome {
-      padding: clamp(18px, 5vw, 29px);
+      padding: var(--metronome-padding);
       border: 1px solid #30483a;
       border-radius: 26px;
       background: radial-gradient(ellipse at 48% 13%, #233d2d, var(--panel) 68%);
@@ -118,49 +700,13 @@
       color: var(--panel-ink);
     }
 
-    .panel-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .eyebrow {
-      margin: 0;
-      color: var(--panel-muted);
-    }
-
-    .status {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      margin: 0;
-      color: var(--panel-muted);
-      font-size: .75rem;
-      font-weight: 650;
-    }
-
-    .status::before {
-      content: "";
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #93a99b;
-    }
-
-    [data-playing="true"] .status { color: var(--accent); }
-    [data-playing="true"] .status::before {
-      background: var(--accent);
-      box-shadow: 0 0 9px #d6fa8580;
-    }
-
     .tempo {
       display: grid;
-      grid-template-columns: 48px 1fr 48px;
+      grid-template-columns: 56px minmax(0, 1fr) 56px;
       align-items: center;
       gap: 8px;
       width: min(100%, 328px);
-      margin: 13px auto 0;
+      margin: 0 auto;
     }
 
     .adjust, .preset {
@@ -170,8 +716,8 @@
     }
 
     .adjust {
-      width: 48px;
-      height: 48px;
+      width: 56px;
+      height: 56px;
       border-radius: 14px;
       font-size: 1.5rem;
       line-height: 1;
@@ -186,7 +732,7 @@
 
     .bpm {
       display: block;
-      font-size: clamp(4.1rem, 16vw, 5.75rem);
+      font-size: clamp(4rem, 19vw, 5.75rem);
       font-weight: 750;
       font-variant-numeric: tabular-nums;
       letter-spacing: -.07em;
@@ -197,6 +743,10 @@
       display: block;
       margin-top: 5px;
       color: var(--panel-muted);
+      font-size: .6875rem;
+      font-weight: 750;
+      letter-spacing: .16em;
+      text-transform: uppercase;
     }
 
     .wave {
@@ -231,60 +781,70 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .slider input {
+    .range-control {
       appearance: none;
+      display: block;
       width: 100%;
       min-width: 0;
-      height: 32px;
+      height: 44px;
       margin: 0;
       background: transparent;
       cursor: pointer;
+      --track-fill: var(--range-fill, var(--accent));
+      --track-empty: var(--range-track, var(--line));
     }
 
-    .slider input::-webkit-slider-runnable-track {
+    .range-control::-webkit-slider-runnable-track {
       height: 5px;
       border-radius: 8px;
-      background: linear-gradient(to right, var(--accent) var(--progress), var(--line) var(--progress));
+      background: linear-gradient(to right, var(--track-fill) var(--progress), var(--track-empty) var(--progress));
     }
 
-    .slider input::-moz-range-track {
+    .range-control::-moz-range-track {
       height: 5px;
       border-radius: 8px;
-      background: linear-gradient(to right, var(--accent) var(--progress), var(--line) var(--progress));
+      background: linear-gradient(to right, var(--track-fill) var(--progress), var(--track-empty) var(--progress));
     }
 
-    .slider input::-webkit-slider-thumb {
+    .range-control::-webkit-slider-thumb {
       appearance: none;
-      width: 17px;
-      height: 17px;
-      margin-top: -6px;
+      width: 23px;
+      height: 23px;
+      margin-top: -9px;
       border: 0;
       border-radius: 50%;
-      background: var(--accent);
+      background: var(--track-fill);
     }
 
-    .slider input::-moz-range-thumb {
-      width: 17px;
-      height: 17px;
+    .range-control::-moz-range-thumb {
+      width: 23px;
+      height: 23px;
       border: 0;
       border-radius: 50%;
-      background: var(--accent);
+      background: var(--track-fill);
     }
 
     .presets {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin: 8px 0 16px;
+      display: flex;
+      gap: var(--preset-gap);
+      overflow-x: auto;
+      margin: 4px -4px 0;
+      padding: 6px 4px;
     }
 
     .preset {
+      flex: 0 0 var(--preset-width);
       min-height: 44px;
       padding: 0 4px;
       border-radius: 10px;
       font-size: .875rem;
       font-weight: 700;
     }
+
+    .preset:first-child { margin-inline-start: auto; }
+    .preset:last-child { margin-inline-end: auto; }
+
+    .preset:focus-visible { outline-offset: 2px; }
 
     .preset[aria-pressed="true"] {
       border-color: #91ac62;
@@ -298,7 +858,8 @@
       justify-content: center;
       gap: 10px;
       width: 100%;
-      min-height: 56px;
+      min-height: 60px;
+      margin-top: 12px;
       padding: 12px;
       border: 0;
       border-radius: 13px;
@@ -320,7 +881,16 @@
       border-radius: 1px;
     }
 
-    .background-note {
+    .playback-error {
+      margin: 0;
+      color: var(--panel-muted);
+      font-size: .875rem;
+      text-align: center;
+    }
+
+    .playback-error:not(:empty) { margin-top: 10px; }
+
+    .script-note {
       margin: 18px 0 0;
       text-align: center;
       color: var(--muted);
@@ -328,14 +898,171 @@
       line-height: 1.5;
     }
 
+    .page-heading {
+      margin: 0 0 20px;
+      font-family: system-ui, sans-serif;
+      font-size: clamp(2.25rem, 10vw, 3.25rem);
+      font-weight: 700;
+      letter-spacing: -.025em;
+      line-height: 1.12;
+    }
+
+    .page-card {
+      margin: 0 0 12px;
+      padding: 18px var(--card-inline-padding, 18px);
+      border: 1px solid #d4ddd2;
+      border-radius: 20px;
+      background: #fafbf7;
+    }
+
+    .page-card h2 {
+      margin: 0;
+      padding: 0;
+      font-size: 1.0625rem;
+      font-weight: 800;
+      letter-spacing: -.025em;
+    }
+
+    .pitch-controls {
+      display: grid;
+      grid-template-columns: 46px minmax(0, 1fr) 46px;
+      align-items: start;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .pitch-adjust {
+      width: 46px;
+      height: 46px;
+      padding: 0;
+      border: 1px solid #cdd9cb;
+      border-radius: 12px;
+      background: #f0f4ec;
+      color: var(--ink);
+      font-size: 1.375rem;
+      line-height: 1;
+    }
+
+    .pitch-adjust:disabled {
+      opacity: .45;
+      cursor: default;
+    }
+
+    .pitch-range {
+      --range-fill: #416438;
+      --range-track: #819284;
+    }
+
+    .pitch-labels {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: .75rem;
+      font-weight: 700;
+    }
+
+    .setting-note, .settings-status {
+      margin: 6px 0 14px;
+      color: var(--muted);
+      font-size: .875rem;
+      line-height: 1.4;
+    }
+
+    .settings-status {
+      margin: 10px 0 0;
+    }
+
+    .settings-status:empty { margin: 0; }
+
+    .preset-settings { --card-inline-padding: var(--metronome-padding); }
+
+    #settings .page-card h2, .settings-button {
+      font-family: system-ui, sans-serif;
+      font-weight: 650;
+      letter-spacing: normal;
+      line-height: 1.3;
+    }
+
+    .preset-entry {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+    }
+
+    .preset-entry input {
+      width: 100%;
+      min-height: 48px;
+      padding: 8px 12px;
+      border: 1px solid #a6b6a6;
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 1rem;
+    }
+
+    .settings-button {
+      min-height: 46px;
+      padding: 0 13px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: var(--panel);
+      color: var(--panel-ink);
+      font-size: .9375rem;
+    }
+
+    .settings-button:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
+    .saved-presets {
+      margin: 14px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .saved-presets li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0;
+      border-top: 1px solid #d4ddd2;
+      font-size: .9375rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .remove-preset {
+      min-height: 44px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 650;
+    }
+
     @media (hover: hover) {
       .adjust:not(:disabled):hover, .preset:hover { background: #ffffff16; }
       .playback:hover { background: #e2ffa3; }
+      .page-link:not(.page-link--metronome):hover { background: #ffffff20; }
+      .page-link--metronome:hover .nav-icon--beat { box-shadow: 0 0 0 3px #526d50; }
+      .remove-preset:hover,
+      .pitch-adjust:not(:disabled):hover { background: #e8f2d8; }
+      .settings-button:not(:disabled):hover { background: #284537; }
     }
 
-    @media (max-width: 360px) {
-      .masthead { width: calc(100% - 36px); }
-      main { width: calc(100% - 28px); }
+    @media (min-width: 600px) {
+      :root { --metronome-padding: 29px; }
+      .masthead { width: calc(100% - 48px); padding-block: 16px; }
+      main { padding-top: clamp(44px, 6vh, 66px); }
+      .page-heading { font-size: 4rem; }
+      .page-card { padding: 22px var(--card-inline-padding, 22px); }
+    }
+
+    @media (min-width: 600px) and (pointer: fine) {
+      #tracksplits { max-width: 520px; }
     }
   </style>
   <script>
@@ -355,20 +1082,11 @@
       </span>
       bpmrun
     </div>
-    <span class="product-label">Running metronome</span>
   </header>
 
-  <main>
-    <div class="intro">
-      <h1>Run to the beat.</h1>
-      <p>Set your cadence and take one step per beat.</p>
-    </div>
-
+  <main id="metronome" data-title="bpmrun — Running Metronome">
     <section class="metronome" aria-labelledby="cadence-heading" data-playing="false">
-      <div class="panel-header">
-        <h2 class="eyebrow" id="cadence-heading">Cadence</h2>
-        <p class="status" id="status" role="status">Ready</p>
-      </div>
+      <h1 class="visually-hidden" id="cadence-heading" tabindex="-1">Cadence</h1>
 
       <div class="tempo">
         <button class="adjust" id="slower" type="button" aria-label="Decrease cadence by 1 BPM">−</button>
@@ -403,67 +1121,318 @@
 
       <div class="slider">
         <span aria-hidden="true">100</span>
-        <input id="cadence" type="range" min="100" max="220" step="1" value="170"
+        <input class="range-control" id="cadence" type="range" min="100" max="220" step="1" value="170"
           aria-labelledby="cadence-heading" aria-valuetext="170 BPM" style="--progress: 58.33%">
         <span aria-hidden="true">220</span>
       </div>
 
-      <div class="presets" role="group" aria-label="Cadence presets">
-        <button class="preset" type="button" data-bpm="150" aria-label="150 BPM" aria-pressed="false">150</button>
-        <button class="preset" type="button" data-bpm="160" aria-label="160 BPM" aria-pressed="false">160</button>
-        <button class="preset" type="button" data-bpm="170" aria-label="170 BPM" aria-pressed="true">170</button>
-        <button class="preset" type="button" data-bpm="180" aria-label="180 BPM" aria-pressed="false">180</button>
-      </div>
+      <div class="presets" id="presets" role="group" aria-label="Cadence presets" hidden></div>
 
       <button class="playback" id="playback" type="button">
         <span class="play-icon" aria-hidden="true"></span>
         <span id="playback-label">Start</span>
       </button>
-      <audio id="beat" loop preload="none" hidden></audio>
+      <p class="playback-error" id="playback-error" role="status"></p>
     </section>
 
-    <p class="background-note">Background and lock-screen playback depend on your browser.</p>
-    <noscript><p class="background-note">Enable JavaScript to play the metronome.</p></noscript>
+    <noscript><p class="script-note">Enable JavaScript to play the metronome.</p></noscript>
   </main>
 
+  <main id="tracksplits" data-title="TrackSplits — bpmrun" hidden>
+    <header class="header">
+      <div class="logo" aria-hidden="true">
+        <div class="logo-face">
+          <span class="logo-hand logo-hour" id="logo-hour"></span>
+          <span class="logo-hand logo-minute" id="logo-minute"></span>
+        </div>
+      </div>
+      <div class="splits-brand">
+        <h1 class="brand-title" tabindex="-1">TrackSplits</h1>
+        <div class="brand-count" id="runner-count">4 runners</div>
+      </div>
+    </header>
+
+    <section class="runner-list" id="runner-list" aria-label="Runners"></section>
+
+    <button class="add-runner" id="add-runner" type="button" aria-label="Add runner">+</button>
+  </main>
+
+  <main id="settings" data-title="Settings — bpmrun" hidden>
+    <h1 class="page-heading" tabindex="-1">Settings</h1>
+
+    <section class="page-card" aria-labelledby="pitch-heading">
+      <h2 id="pitch-heading">Beat pitch</h2>
+      <div class="pitch-controls">
+        <button class="pitch-adjust" id="pitch-down" type="button" aria-label="Lower pitch">−</button>
+        <div class="pitch-range">
+          <input class="range-control" id="pitch" type="range" min="0" max="100" step="5" value="100"
+            aria-labelledby="pitch-heading" aria-valuetext="Highest pitch" style="--progress: 100%">
+          <div class="pitch-labels" aria-hidden="true"><span>Low</span><span>High</span></div>
+        </div>
+        <button class="pitch-adjust" id="pitch-up" type="button" aria-label="Raise pitch" disabled>+</button>
+      </div>
+      <p class="settings-status" id="pitch-status" role="status"></p>
+    </section>
+
+    <section class="page-card preset-settings" aria-labelledby="preset-heading">
+      <h2 id="preset-heading">BPM presets</h2>
+      <p class="setting-note">Saved presets appear on the metronome.</p>
+      <form id="preset-form">
+        <div class="preset-entry">
+          <input id="preset-bpm" type="number" inputmode="numeric" min="100" max="220" step="1"
+            aria-label="BPM" placeholder="100–220" required>
+          <button class="settings-button" id="add-preset" type="submit">Add preset</button>
+        </div>
+      </form>
+      <p class="settings-status" id="preset-limit" hidden>Preset row is full.</p>
+      <p class="settings-status" id="preset-status" role="status"></p>
+      <ul class="saved-presets" id="saved-presets" aria-label="Saved presets" hidden></ul>
+    </section>
+  </main>
+
+  <footer class="bottom-bar">
+    <nav class="bottom-nav" aria-label="Pages">
+      <a class="page-link" href="#tracksplits">
+        <span class="nav-icon nav-icon--splits" aria-hidden="true"></span>
+        <span class="nav-label">TrackSplits</span>
+      </a>
+      <a class="page-link page-link--metronome" href="#metronome" aria-current="page">
+        <span class="nav-icon nav-icon--beat" aria-hidden="true">
+          <span class="metronome-glyph"><span class="metronome-needle"></span></span>
+        </span>
+        <span class="nav-label">Metronome</span>
+      </a>
+      <a class="page-link" href="#settings">
+        <span class="nav-icon nav-icon--settings" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+        </span>
+        <span class="nav-label">Settings</span>
+      </a>
+    </nav>
+  </footer>
+
+  <audio id="beat" loop preload="none" hidden></audio>
+
   <script>
+    const metronomePage = document.querySelector("#metronome");
+    const tracksplitsPage = document.querySelector("#tracksplits");
+    const pages = [...document.querySelectorAll("main[id]")];
+    const pageLinks = document.querySelectorAll(".bottom-nav a");
     const panel = document.querySelector(".metronome");
     const audio = document.querySelector("#beat");
     const slider = document.querySelector("#cadence");
     const readout = document.querySelector("#bpm");
     const slower = document.querySelector("#slower");
     const faster = document.querySelector("#faster");
-    const presets = document.querySelectorAll(".preset");
-    const status = document.querySelector("#status");
+    const presetButtons = document.querySelector("#presets");
+    const presetForm = document.querySelector("#preset-form");
+    const presetEntry = presetForm.querySelector(".preset-entry");
+    const presetInput = document.querySelector("#preset-bpm");
+    const addPresetButton = document.querySelector("#add-preset");
+    const presetLimit = document.querySelector("#preset-limit");
+    const presetStatus = document.querySelector("#preset-status");
+    const savedPresets = document.querySelector("#saved-presets");
+    const pitchSlider = document.querySelector("#pitch");
+    const pitchDown = document.querySelector("#pitch-down");
+    const pitchUp = document.querySelector("#pitch-up");
+    const pitchStatus = document.querySelector("#pitch-status");
+    const playbackError = document.querySelector("#playback-error");
     const playback = document.querySelector("#playback");
     const playbackLabel = document.querySelector("#playback-label");
     const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
     const mediaSession = navigator.mediaSession;
     const minBpm = Number(slider.min);
     const maxBpm = Number(slider.max);
+    const defaultBpm = Number(slider.defaultValue);
+    const minPitch = Number(pitchSlider.min);
+    const maxPitch = Number(pitchSlider.max);
+    const pitchStep = Number(pitchSlider.step);
     const trackBpm = 160;
+    const storageKey = "bpmrun-settings";
+    const preferences = readPreferences();
 
     let frame = 0;
     let started = false;
     let failed = false;
+    let loadedPitch;
+    let playRequest = 0;
+    let tracksplits;
 
-    function createBeatTrack() {
+    function showPage(focusHeading = false) {
+      const activePage = pages.find(page => `#${page.id}` === location.hash) || metronomePage;
+      for (const page of pages) {
+        page.hidden = page !== activePage;
+      }
+      for (const link of pageLinks) {
+        if (link.hash === `#${activePage.id}`) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      }
+      document.title = activePage.dataset.title;
+      const tracksplitsOpen = activePage === tracksplitsPage;
+      document.body.classList.toggle("tracksplits-open", tracksplitsOpen);
+      if (tracksplitsOpen && !tracksplits) tracksplits = initializeTrackSplits(tracksplitsPage);
+      tracksplits?.setVisible(tracksplitsOpen);
+
+      if (focusHeading) {
+        activePage.querySelector("h1").focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
+      updatePresetLimit();
+      refreshPulse();
+    }
+
+    function isValidBpm(bpm) {
+      return Number.isInteger(bpm) && bpm >= minBpm && bpm <= maxBpm;
+    }
+
+    function readPreferences() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        const presets = Array.isArray(saved?.presets) ? saved.presets.filter(isValidBpm) : [];
+        const pitch = saved?.pitch;
+        const legacyPitch = saved?.tone === "low" ? minPitch : maxPitch;
+        const validPitch = Number.isInteger(pitch) && pitch >= minPitch && pitch <= maxPitch
+          && (pitch - minPitch) % pitchStep === 0;
+        return {
+          bpm: isValidBpm(saved?.bpm) ? saved.bpm : defaultBpm,
+          pitch: validPitch ? pitch : legacyPitch,
+          presets: [...new Set(presets)].sort((first, second) => first - second)
+        };
+      } catch {
+        return { bpm: defaultBpm, pitch: maxPitch, presets: [] };
+      }
+    }
+
+    function savePreferences(changes) {
+      try {
+        const saved = readPreferences();
+        localStorage.setItem(storageKey, JSON.stringify({ ...saved, ...changes }));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function updatePresetLimit() {
+      const available = presetEntry.getBoundingClientRect().width;
+      if (available === 0) return;
+
+      // The preset form and the metronome row share the same content width.
+      const style = getComputedStyle(presetEntry);
+      const buttonWidth = parseFloat(style.getPropertyValue("--preset-width"));
+      const gap = parseFloat(style.getPropertyValue("--preset-gap"));
+      const count = preferences.presets.length;
+      const full = (count + 1) * buttonWidth + count * gap > available;
+      addPresetButton.disabled = full;
+      presetLimit.hidden = !full;
+    }
+
+    function renderPresets() {
+      presetButtons.replaceChildren();
+      savedPresets.replaceChildren();
+      presetButtons.hidden = savedPresets.hidden = preferences.presets.length === 0;
+
+      for (const [index, bpm] of preferences.presets.entries()) {
+        const preset = document.createElement("button");
+        preset.type = "button";
+        preset.className = "preset";
+        preset.dataset.bpm = bpm;
+        preset.textContent = bpm;
+        preset.setAttribute("aria-label", `${bpm} BPM`);
+        preset.setAttribute("aria-pressed", String(slider.valueAsNumber === bpm));
+        preset.addEventListener("click", () => selectCadence(bpm));
+        presetButtons.append(preset);
+
+        const row = document.createElement("li");
+        const label = document.createElement("span");
+        label.textContent = `${bpm} BPM`;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "remove-preset";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", `Remove ${bpm} BPM`);
+        remove.addEventListener("click", () => {
+          preferences.presets.splice(index, 1);
+          presetStatus.textContent = savePreferences({ presets: preferences.presets })
+            ? `Removed ${bpm} BPM.` : `Removed ${bpm} BPM for this visit.`;
+          renderPresets();
+          const nextRow = savedPresets.children[index] || savedPresets.lastElementChild;
+          (nextRow?.querySelector("button") || presetInput).focus();
+        });
+        row.append(label, remove);
+        savedPresets.append(row);
+      }
+      updatePresetLimit();
+    }
+
+    function addPreset(event) {
+      event.preventDefault();
+      updatePresetLimit();
+      if (addPresetButton.disabled) return;
+      const bpm = presetInput.valueAsNumber;
+      if (!isValidBpm(bpm)) {
+        presetStatus.textContent = `Enter a whole number from ${minBpm} to ${maxBpm} BPM.`;
+        return;
+      }
+      if (preferences.presets.includes(bpm)) {
+        presetStatus.textContent = `${bpm} BPM is already saved.`;
+        return;
+      }
+      preferences.presets.push(bpm);
+      preferences.presets.sort((first, second) => first - second);
+      presetStatus.textContent = savePreferences({ presets: preferences.presets })
+        ? `Added ${bpm} BPM.` : `Added ${bpm} BPM for this visit.`;
+      presetForm.reset();
+      renderPresets();
+    }
+
+    function updatePitchControl() {
+      const pitch = pitchSlider.valueAsNumber;
+      pitchDown.disabled = pitch === minPitch;
+      pitchUp.disabled = pitch === maxPitch;
+      pitchSlider.style.setProperty("--progress", `${100 * (pitch - minPitch) / (maxPitch - minPitch)}%`);
+      const label = pitchDown.disabled ? "Lowest pitch" : pitchUp.disabled ? "Highest pitch" : `${pitch} out of ${maxPitch}`;
+      pitchSlider.setAttribute("aria-valuetext", label);
+    }
+
+    function setPitch(value) {
+      pitchSlider.value = Math.min(maxPitch, Math.max(minPitch, value));
+      updatePitchControl();
+      const pitch = pitchSlider.valueAsNumber;
+      if (pitch === preferences.pitch) return;
+      preferences.pitch = pitch;
+      pitchStatus.textContent = savePreferences({ pitch }) ? "" : "Pitch saved for this visit.";
+      if (!audio.paused) startPlayback();
+    }
+
+    function createBeatTrack(pitch) {
       // A native audio loop keeps time even when the page's JavaScript is suspended.
       const sampleRate = 24000;
       const samplesPerBeat = sampleRate * 60 / trackBpm;
       const samples = new Int16Array(samplesPerBeat * 256);
-      const click = new Int16Array(Math.round(sampleRate * .042));
+      const click = new Float32Array(Math.round(sampleRate * .026));
+      const attackSamples = sampleRate * .0005;
+      const position = (pitch - minPitch) / (maxPitch - minPitch);
+      const fundamental = 450 + 550 * position;
+      const overtone = 730 + 950 * position;
+      let peak = 0;
 
       for (let i = 0; i < click.length; i++) {
         const time = i / sampleRate;
-        const envelope = Math.min(1, i / 36) * (1 - i / click.length) ** 4;
-        const tone = .76 * Math.sin(2 * Math.PI * 1000 * time)
-          + .24 * Math.sin(2 * Math.PI * 1680 * time);
-        click[i] = Math.round(26000 * tone * envelope);
+        const envelope = Math.min(1, i / attackSamples) * (1 - i / click.length) ** 1.5;
+        const tone = .76 * Math.sin(2 * Math.PI * fundamental * time)
+          + .24 * Math.sin(2 * Math.PI * overtone * time);
+        click[i] = tone * envelope;
+        peak = Math.max(peak, Math.abs(click[i]));
       }
 
+      // Raise the peak with linear gain so the click retains its shape.
+      const gain = .98 * 32767 / peak;
+      const pcmClick = Int16Array.from(click, sample => Math.round(sample * gain));
       for (let offset = 0; offset < samples.length; offset += samplesPerBeat) {
-        samples.set(click, offset);
+        samples.set(pcmClick, offset);
       }
 
       const header = new ArrayBuffer(44);
@@ -501,12 +1470,18 @@
       slider.style.setProperty("--progress", `${100 * (bpm - minBpm) / (maxBpm - minBpm)}%`);
       slower.disabled = bpm === minBpm;
       faster.disabled = bpm === maxBpm;
-      for (const preset of presets) {
+      for (const preset of presetButtons.children) {
         preset.setAttribute("aria-pressed", String(Number(preset.dataset.bpm) === bpm));
       }
       audio.defaultPlaybackRate = bpm / trackBpm;
       audio.playbackRate = audio.defaultPlaybackRate;
       if (started) updateMediaTitle();
+    }
+
+    function selectCadence(value) {
+      setCadence(value);
+      preferences.bpm = slider.valueAsNumber;
+      savePreferences({ bpm: preferences.bpm });
     }
 
     function drawPulse() {
@@ -518,7 +1493,7 @@
     function refreshPulse() {
       cancelAnimationFrame(frame);
       panel.style.removeProperty("--pulse");
-      if (!audio.paused && !failed && !document.hidden && !reduceMotion.matches) {
+      if (!audio.paused && !failed && !document.hidden && !metronomePage.hidden && !reduceMotion.matches) {
         frame = requestAnimationFrame(drawPulse);
       }
     }
@@ -527,8 +1502,8 @@
       const playing = !audio.paused && !failed;
       panel.dataset.playing = String(playing);
       playbackLabel.textContent = playing ? "Pause" : "Start";
-      const message = failed ? "Audio unavailable" : playing ? "Playing" : started ? "Paused" : "Ready";
-      if (status.textContent !== message) status.textContent = message;
+      const message = failed ? "Audio unavailable. Tap Start to retry." : "";
+      if (playbackError.textContent !== message) playbackError.textContent = message;
       if (mediaSession && started) mediaSession.playbackState = playing ? "playing" : "paused";
       refreshPulse();
     }
@@ -540,29 +1515,51 @@
     }
 
     async function startPlayback() {
+      const request = ++playRequest;
       failed = false;
       try {
-        if (!audio.hasAttribute("src")) audio.src = createBeatTrack();
-        if (audio.error) audio.load();
+        if (loadedPitch !== preferences.pitch) {
+          const previousTrack = audio.getAttribute("src");
+          audio.src = createBeatTrack(preferences.pitch);
+          loadedPitch = preferences.pitch;
+          if (previousTrack) URL.revokeObjectURL(previousTrack);
+        } else if (audio.error) {
+          audio.load();
+        }
+        audio.playbackRate = audio.defaultPlaybackRate;
         if (navigator.audioSession) navigator.audioSession.type = "playback";
         await audio.play();
       } catch (error) {
-        if (error.name !== "AbortError") reportAudioError();
+        if (request === playRequest && error.name !== "AbortError") reportAudioError();
       }
     }
 
-    audio.preservesPitch = false;
-    setCadence(slider.valueAsNumber);
-    slider.addEventListener("input", () => setCadence(slider.valueAsNumber));
-    slower.addEventListener("click", () => setCadence(slider.valueAsNumber - 1));
-    faster.addEventListener("click", () => setCadence(slider.valueAsNumber + 1));
-    for (const preset of presets) {
-      preset.addEventListener("click", () => setCadence(Number(preset.dataset.bpm)));
+    function pausePlayback() {
+      playRequest++;
+      audio.pause();
     }
 
+    audio.preservesPitch = false;
+    setCadence(preferences.bpm);
+    renderPresets();
+    showPage();
+    window.addEventListener("hashchange", () => showPage(true));
+    new ResizeObserver(updatePresetLimit).observe(presetEntry);
+    presetForm.addEventListener("submit", addPreset);
+    pitchSlider.value = preferences.pitch;
+    updatePitchControl();
+    pitchSlider.addEventListener("input", updatePitchControl);
+    pitchSlider.addEventListener("change", () => setPitch(pitchSlider.valueAsNumber));
+    pitchDown.addEventListener("click", () => setPitch(pitchSlider.valueAsNumber - pitchStep));
+    pitchUp.addEventListener("click", () => setPitch(pitchSlider.valueAsNumber + pitchStep));
+
+    slider.addEventListener("input", () => setCadence(slider.valueAsNumber));
+    slider.addEventListener("change", () => selectCadence(slider.valueAsNumber));
+    slower.addEventListener("click", () => selectCadence(slider.valueAsNumber - 1));
+    faster.addEventListener("click", () => selectCadence(slider.valueAsNumber + 1));
     playback.addEventListener("click", () => {
       if (audio.paused) startPlayback();
-      else audio.pause();
+      else pausePlayback();
     });
     audio.addEventListener("play", () => {
       started = true;
@@ -570,13 +1567,459 @@
       syncPlayback();
     });
     audio.addEventListener("pause", syncPlayback);
-    audio.addEventListener("error", reportAudioError);
+    audio.addEventListener("error", () => {
+      if (audio.error) reportAudioError();
+    });
     document.addEventListener("visibilitychange", refreshPulse);
     reduceMotion.addEventListener("change", refreshPulse);
 
     if (mediaSession) {
       mediaSession.setActionHandler("play", startPlayback);
-      mediaSession.setActionHandler("pause", () => audio.pause());
+      mediaSession.setActionHandler("pause", pausePlayback);
+    }
+
+    function initializeTrackSplits(page) {
+      const rowStride = 82;
+      const list = page.querySelector("#runner-list");
+      const runnerCount = page.querySelector("#runner-count");
+      const addButton = page.querySelector("#add-runner");
+      const logoHour = page.querySelector("#logo-hour");
+      const logoMinute = page.querySelector("#logo-minute");
+      const storageKey = "tracksplits.web.state.v1";
+
+      let runners = loadStoredRunners();
+      let selectedRunnerId = null;
+      let drag = null;
+      let lastTick = 0;
+      let animationFrame = 0;
+      let clockTimer;
+
+      function makeRunner(name) {
+        return {
+          id: globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+          name,
+          elapsedBeforeStart: 0,
+          startedAt: null,
+          workout: { notes: "" }
+        };
+      }
+
+      function defaultRunners() {
+        return Array.from({ length: 4 }, (_, index) => makeRunner(`Runner ${index + 1}`));
+      }
+
+      function loadStoredRunners() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+          if (!saved || !Array.isArray(saved.runners) || saved.runners.length === 0) {
+            return defaultRunners();
+          }
+
+          const nowEpoch = Date.now();
+          const nowPerformance = performance.now();
+
+          return saved.runners.map((runner, index) => {
+            const startedAtEpoch = Number.isFinite(runner.startedAtEpoch) ? runner.startedAtEpoch : null;
+            const elapsedSinceStart = startedAtEpoch === null ? 0 : Math.max(0, (nowEpoch - startedAtEpoch) / 1000);
+
+            return {
+              id: typeof runner.id === "string" ? runner.id : makeRunner("").id,
+              name: typeof runner.name === "string" && runner.name.trim() ? runner.name : `Runner ${index + 1}`,
+              elapsedBeforeStart: Number.isFinite(runner.elapsedBeforeStart) ? runner.elapsedBeforeStart : 0,
+              startedAt: startedAtEpoch === null ? null : nowPerformance - elapsedSinceStart * 1000,
+              workout: {
+                notes: typeof runner.workout?.notes === "string" ? runner.workout.notes : ""
+              }
+            };
+          });
+        } catch {
+          return defaultRunners();
+        }
+      }
+
+      function saveState() {
+        const nowEpoch = Date.now();
+        const nowPerformance = performance.now();
+        const saved = {
+          runners: runners.map((runner) => ({
+            id: runner.id,
+            name: runner.name,
+            elapsedBeforeStart: runner.elapsedBeforeStart,
+            startedAtEpoch: runner.startedAt === null ? null : nowEpoch - Math.max(0, nowPerformance - runner.startedAt),
+            workout: {
+              notes: runner.workout.notes
+            }
+          }))
+        };
+
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(saved));
+        } catch {
+          // Same-device persistence is best-effort; the app should still work if storage is blocked.
+        }
+      }
+
+      function elapsed(runner, now = performance.now()) {
+        if (runner.startedAt === null) {
+          return runner.elapsedBeforeStart;
+        }
+
+        return runner.elapsedBeforeStart + ((now - runner.startedAt) / 1000);
+      }
+
+      function formattedElapsed(runner, now = performance.now()) {
+        const total = Math.max(0, elapsed(runner, now));
+        const minutes = Math.floor(total / 60);
+        const seconds = Math.floor(total) % 60;
+        const hundredths = Math.floor(total * 100) % 100;
+        return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(hundredths).padStart(2, "0")}`;
+      }
+
+      function nextDefaultRunnerName() {
+        let runnerNumber = 1;
+        while (runners.some((runner) => runner.name === `Runner ${runnerNumber}`)) {
+          runnerNumber += 1;
+        }
+
+        return `Runner ${runnerNumber}`;
+      }
+
+      function commitRunnerNames() {
+        runners = runners.map((runner, index) => {
+          const trimmed = runner.name.trim();
+          return { ...runner, name: trimmed || `Runner ${index + 1}` };
+        });
+        saveState();
+      }
+
+      function render() {
+        runnerCount.textContent = `${runners.length} ${runners.length === 1 ? "runner" : "runners"}`;
+        list.innerHTML = "";
+
+        runners.forEach((runner) => {
+          const item = document.createElement("div");
+          item.className = `runner-item${selectedRunnerId === runner.id ? " open" : ""}`;
+          item.dataset.runnerId = runner.id;
+
+          const card = document.createElement("article");
+          card.className = "runner-card";
+          card.dataset.runnerId = runner.id;
+          card.setAttribute("aria-label", runner.name);
+
+          const handle = document.createElement("button");
+          handle.className = "move-handle";
+          handle.type = "button";
+          handle.setAttribute("aria-label", `Move ${runner.name}`);
+          handle.innerHTML = "<span class=\"move-dots\"><span></span><span></span><span></span></span>";
+          handle.addEventListener("pointerdown", (event) => beginDrag(event, runner.id));
+
+          const name = document.createElement("textarea");
+          name.className = "runner-name autosize";
+          name.value = runner.name;
+          name.rows = 1;
+          name.autocapitalize = "none";
+          name.autocomplete = "off";
+          name.spellcheck = false;
+          name.addEventListener("click", (event) => {
+            event.stopPropagation();
+          });
+          name.addEventListener("input", () => {
+            runner.name = name.value;
+            card.setAttribute("aria-label", runner.name);
+            autoSize(name);
+            saveState();
+          });
+          name.addEventListener("blur", () => {
+            commitRunnerNames();
+            render();
+          });
+
+          const time = document.createElement("div");
+          time.className = "time";
+          time.dataset.timeFor = runner.id;
+          time.textContent = formattedElapsed(runner);
+
+          const start = document.createElement("button");
+          start.className = `control start-stop${runner.startedAt !== null ? " running" : ""}`;
+          start.type = "button";
+          start.textContent = runner.startedAt !== null ? "Stop" : "Start";
+          start.addEventListener("click", (event) => {
+            event.stopPropagation();
+            toggleRunner(runner.id);
+          });
+
+          const reset = document.createElement("button");
+          reset.className = "control reset";
+          reset.type = "button";
+          reset.setAttribute("aria-label", `Reset ${runner.name}`);
+          reset.innerHTML = `
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 7H4V3" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M4.6 7.2A8 8 0 1 1 4 12" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"></path>
+            </svg>
+          `;
+          reset.addEventListener("click", (event) => {
+            event.stopPropagation();
+            resetRunner(runner.id);
+          });
+
+          const del = document.createElement("button");
+          del.className = "delete";
+          del.type = "button";
+          del.setAttribute("aria-label", `Delete ${runner.name}`);
+          del.textContent = "×";
+          del.addEventListener("click", (event) => {
+            event.stopPropagation();
+            removeRunner(runner.id);
+          });
+
+          card.addEventListener("click", () => openDetails(runner.id));
+
+          card.append(handle, name, time, start, reset, del);
+          item.append(card);
+
+          item.append(createDetails(runner));
+
+          list.append(item);
+        });
+
+        autoSizeEditors();
+      }
+
+      function toggleRunner(id) {
+        const runner = runners.find((item) => item.id === id);
+        if (!runner) return;
+
+        const now = performance.now();
+        if (runner.startedAt !== null) {
+          runner.elapsedBeforeStart += (now - runner.startedAt) / 1000;
+          runner.startedAt = null;
+        } else {
+          runner.startedAt = now;
+        }
+
+        saveState();
+        render();
+      }
+
+      function resetRunner(id) {
+        const runner = runners.find((item) => item.id === id);
+        if (!runner) return;
+
+        runner.elapsedBeforeStart = 0;
+        if (runner.startedAt !== null) {
+          runner.startedAt = performance.now();
+        }
+
+        saveState();
+        updateTimes(performance.now());
+      }
+
+      function removeRunner(id) {
+        commitRunnerNames();
+        runners = runners.filter((runner) => runner.id !== id);
+        if (selectedRunnerId === id) {
+          selectedRunnerId = null;
+        }
+        saveState();
+        render();
+      }
+
+      function addRunner() {
+        commitRunnerNames();
+        runners.push(makeRunner(nextDefaultRunnerName()));
+        saveState();
+        render();
+      }
+
+      function openDetails(id) {
+        if (drag) return;
+
+        selectedRunnerId = selectedRunnerId === id ? null : id;
+        updateDetailsVisibility();
+      }
+
+      function createDetails(runner) {
+        const details = document.createElement("section");
+        details.className = "runner-details";
+        details.dataset.detailsFor = runner.id;
+        details.setAttribute("aria-hidden", selectedRunnerId === runner.id ? "false" : "true");
+        if (selectedRunnerId === runner.id) {
+          details.classList.add("open");
+        }
+
+        const notesSection = document.createElement("div");
+        notesSection.className = "detail-section";
+
+        const notesFields = document.createElement("div");
+        notesFields.className = "field-group";
+
+        const notesEditor = document.createElement("textarea");
+        notesEditor.className = "notes-editor autosize";
+        notesEditor.value = runner.workout.notes;
+        notesEditor.placeholder = "Notes";
+        notesEditor.rows = 1;
+        notesEditor.autocapitalize = "none";
+        notesEditor.autocomplete = "off";
+        notesEditor.spellcheck = true;
+        notesEditor.addEventListener("click", (event) => event.stopPropagation());
+        notesEditor.addEventListener("input", () => {
+          runner.workout.notes = notesEditor.value;
+          autoSize(notesEditor);
+          saveState();
+        });
+
+        notesFields.append(notesEditor);
+        notesSection.append(notesFields);
+        details.append(notesSection);
+
+        return details;
+      }
+
+      function updateDetailsVisibility() {
+        list.querySelectorAll(".runner-details").forEach((details) => {
+          const isOpen = details.dataset.detailsFor === selectedRunnerId;
+          details.closest(".runner-item")?.classList.toggle("open", isOpen);
+          details.classList.toggle("open", isOpen);
+          details.setAttribute("aria-hidden", isOpen ? "false" : "true");
+        });
+      }
+
+      function autoSizeEditors() {
+        list.querySelectorAll(".autosize").forEach(autoSize);
+      }
+
+      function autoSize(editor) {
+        editor.style.height = "auto";
+        editor.style.height = `${editor.scrollHeight}px`;
+      }
+
+      function beginDrag(event, id) {
+        event.preventDefault();
+        event.stopPropagation();
+        commitRunnerNames();
+
+        const item = event.currentTarget.closest(".runner-item");
+        if (!item) return;
+
+        const startIndex = runners.findIndex((runner) => runner.id === id);
+        if (startIndex === -1) return;
+
+        const rect = item.getBoundingClientRect();
+        drag = {
+          id,
+          pointerId: event.pointerId,
+          startIndex,
+          targetIndex: startIndex,
+          startY: event.clientY,
+          item,
+          height: rect.height
+        };
+
+        item.classList.add("dragging");
+        item.style.transform = "scale(1.015)";
+
+        event.currentTarget.setPointerCapture(event.pointerId);
+        window.addEventListener("pointermove", updateDrag, { passive: false });
+        window.addEventListener("pointerup", finishDrag, { once: true });
+        window.addEventListener("pointercancel", finishDrag, { once: true });
+      }
+
+      function updateDrag(event) {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+
+        event.preventDefault();
+        const translation = event.clientY - drag.startY;
+        const proposed = drag.startIndex + Math.round(translation / rowStride);
+        drag.targetIndex = Math.min(Math.max(proposed, 0), runners.length - 1);
+
+        drag.item.style.transform = `translate3d(0, ${translation}px, 0) scale(1.015)`;
+        moveCardsAway();
+      }
+
+      function moveCardsAway() {
+        const items = list.querySelectorAll(".runner-item");
+        items.forEach((item) => {
+          if (item.dataset.runnerId === drag.id) return;
+
+          const index = runners.findIndex((runner) => runner.id === item.dataset.runnerId);
+          let offset = 0;
+          if (drag.targetIndex > drag.startIndex && index > drag.startIndex && index <= drag.targetIndex) {
+            offset = -rowStride;
+          }
+
+          if (drag.targetIndex < drag.startIndex && index >= drag.targetIndex && index < drag.startIndex) {
+            offset = rowStride;
+          }
+
+          item.style.transform = offset ? `translate3d(0, ${offset}px, 0)` : "";
+        });
+      }
+
+      function finishDrag(event) {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+
+        window.removeEventListener("pointermove", updateDrag);
+        const { id, targetIndex } = drag;
+        const currentIndex = runners.findIndex((runner) => runner.id === id);
+
+        if (currentIndex !== -1 && currentIndex !== targetIndex) {
+          const [runner] = runners.splice(currentIndex, 1);
+          runners.splice(targetIndex, 0, runner);
+        }
+
+        saveState();
+        drag = null;
+        render();
+      }
+
+      function updateTimes(now) {
+        list.querySelectorAll("[data-time-for]").forEach((node) => {
+          const runner = runners.find((item) => item.id === node.dataset.timeFor);
+          if (runner) {
+            node.textContent = formattedElapsed(runner, now);
+          }
+        });
+      }
+
+      function updateClockLogo() {
+        const now = new Date();
+        const seconds = now.getSeconds();
+        const minutes = now.getMinutes() + seconds / 60;
+        const hours = (now.getHours() % 12) + minutes / 60;
+
+        logoHour.style.setProperty("--angle", `${hours * 30}deg`);
+        logoMinute.style.setProperty("--angle", `${minutes * 6}deg`);
+      }
+
+      function tick(now) {
+        if (now - lastTick > 16) {
+          updateTimes(now);
+          lastTick = now;
+        }
+
+        animationFrame = requestAnimationFrame(tick);
+      }
+
+      function setVisible(visible) {
+        cancelAnimationFrame(animationFrame);
+        clearInterval(clockTimer);
+        if (!visible) return;
+
+        autoSizeEditors();
+        updateTimes(performance.now());
+        updateClockLogo();
+        clockTimer = setInterval(updateClockLogo, 1000);
+        animationFrame = requestAnimationFrame(tick);
+      }
+
+      addButton.addEventListener("click", addRunner);
+      window.addEventListener("resize", () => {
+        if (!page.hidden) autoSizeEditors();
+      });
+
+      render();
+      return { setVisible };
     }
   </script>
 </body>
