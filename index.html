@@ -1184,6 +1184,15 @@
     let phaseReference = 0;
     let phaseReferenceTime = 0;
 
+    function configureAudioSession() {
+      if (!navigator.audioSession) return;
+      try {
+        navigator.audioSession.type = "playback";
+      } catch {
+        // AudioSession is unavailable or read-only in some browsers.
+      }
+    }
+
     function showPage(focusHeading = false) {
       const activePage = pages.find(page => `#${page.id}` === location.hash) || metronomePage;
       for (const page of pages) {
@@ -1497,6 +1506,7 @@
       const request = ++playRequest;
       failed = false;
       try {
+        configureAudioSession();
         audioContext ||= new AudioContext({ latencyHint: "playback" });
         await audioContext.resume();
         if (request !== playRequest) return;
@@ -1520,6 +1530,7 @@
       syncPlayback();
     }
 
+    configureAudioSession();
     setCadence(preferences.bpm);
     renderPresets();
     showPage();
