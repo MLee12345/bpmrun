@@ -1130,15 +1130,12 @@
     </nav>
   </footer>
 
-  <audio id="beat" loop preload="none" hidden></audio>
-
   <script>
     const metronomePage = document.querySelector("#metronome");
     const tracksplitsPage = document.querySelector("#tracksplits");
     const pages = [...document.querySelectorAll("main[id]")];
     const pageLinks = document.querySelectorAll(".bottom-nav a");
     const panel = document.querySelector(".metronome");
-    const audio = document.querySelector("#beat");
     const slider = document.querySelector("#cadence");
     const readout = document.querySelector("#bpm");
     const slower = document.querySelector("#slower");
@@ -1167,6 +1164,8 @@
     const maxPitch = Number(pitchSlider.max);
     const pitchStep = Number(pitchSlider.step);
     const trackBpm = 160;
+    const trackBeats = 256;
+    const sessionDurationMs = 24 * 60 * 60 * 1000;
     const storageKey = "bpmrun-settings";
     const preferences = readPreferences();
 
@@ -1176,6 +1175,14 @@
     let loadedPitch;
     let playRequest = 0;
     let tracksplits;
+    let audioContext;
+    let beatBuffer;
+    let beatSource;
+    let isPlaying = false;
+    let sessionResetTimer;
+    let playbackRate = 1;
+    let phaseReference = 0;
+    let phaseReferenceTime = 0;
 
     function showPage(focusHeading = false) {
       const activePage = pages.find(page => `#${page.id}` === location.hash) || metronomePage;
@@ -1321,14 +1328,15 @@
       if (pitch === preferences.pitch) return;
       preferences.pitch = pitch;
       pitchStatus.textContent = savePreferences({ pitch }) ? "" : "Pitch saved for this visit.";
-      if (!audio.paused) startPlayback();
+      if (isPlaying) restartBeatSource();
     }
 
-    function createBeatTrack(pitch) {
-      // A native audio loop keeps time even when the page's JavaScript is suspended.
+    function createBeatBuffer(pitch) {
+      // AudioBufferSourceNode loops on sample boundaries, avoiding the gap that
+      // can occur when an HTML audio element restarts a short file.
       const sampleRate = 24000;
       const samplesPerBeat = sampleRate * 60 / trackBpm;
-      const samples = new Int16Array(samplesPerBeat * 256);
+      const samples = new Float32Array(samplesPerBeat * trackBeats);
       const click = new Float32Array(Math.round(sampleRate * .026));
       const attackSamples = sampleRate * .0005;
       const position = (pitch - minPitch) / (maxPitch - minPitch);
@@ -1346,28 +1354,15 @@
       }
 
       // Raise the peak with linear gain so the click retains its shape.
-      const gain = .98 * 32767 / peak;
-      const pcmClick = Int16Array.from(click, sample => Math.round(sample * gain));
+      const gain = .98 / peak;
+      const normalizedClick = Float32Array.from(click, sample => sample * gain);
       for (let offset = 0; offset < samples.length; offset += samplesPerBeat) {
-        samples.set(pcmClick, offset);
+        samples.set(normalizedClick, offset);
       }
 
-      const header = new ArrayBuffer(44);
-      const wav = new DataView(header);
-      wav.setUint32(0, 0x52494646); // RIFF
-      wav.setUint32(4, 36 + samples.byteLength, true);
-      wav.setUint32(8, 0x57415645); // WAVE
-      wav.setUint32(12, 0x666d7420); // fmt
-      wav.setUint32(16, 16, true);
-      wav.setUint16(20, 1, true); // PCM
-      wav.setUint16(22, 1, true); // Mono
-      wav.setUint32(24, sampleRate, true);
-      wav.setUint32(28, sampleRate * 2, true);
-      wav.setUint16(32, 2, true);
-      wav.setUint16(34, 16, true);
-      wav.setUint32(36, 0x64617461); // data
-      wav.setUint32(40, samples.byteLength, true);
-      return URL.createObjectURL(new Blob([header, samples], { type: "audio/wav" }));
+      const buffer = audioContext.createBuffer(1, samples.length, sampleRate);
+      buffer.copyToChannel(samples, 0);
+      return buffer;
     }
 
     function updateMediaTitle() {
@@ -1390,8 +1385,14 @@
       for (const preset of presetButtons.children) {
         preset.setAttribute("aria-pressed", String(Number(preset.dataset.bpm) === bpm));
       }
-      audio.defaultPlaybackRate = bpm / trackBpm;
-      audio.playbackRate = audio.defaultPlaybackRate;
+      const nextPlaybackRate = bpm / trackBpm;
+      if (audioContext && beatSource) {
+        const now = audioContext.currentTime;
+        phaseReference = getBeatPhase(now);
+        phaseReferenceTime = now;
+        beatSource.playbackRate.setValueAtTime(nextPlaybackRate, now);
+      }
+      playbackRate = nextPlaybackRate;
       if (started) updateMediaTitle();
     }
 
@@ -1402,7 +1403,7 @@
     }
 
     function drawPulse() {
-      const phase = (audio.currentTime * trackBpm / 60) % 1;
+      const phase = getBeatPhase();
       panel.style.setProperty("--pulse", Math.max(0, 1 - phase * 3));
       frame = requestAnimationFrame(drawPulse);
     }
@@ -1410,13 +1411,13 @@
     function refreshPulse() {
       cancelAnimationFrame(frame);
       panel.style.removeProperty("--pulse");
-      if (!audio.paused && !failed && !document.hidden && !metronomePage.hidden && !reduceMotion.matches) {
+      if (isPlaying && !failed && !document.hidden && !metronomePage.hidden && !reduceMotion.matches) {
         frame = requestAnimationFrame(drawPulse);
       }
     }
 
     function syncPlayback() {
-      const playing = !audio.paused && !failed;
+      const playing = isPlaying && !failed;
       panel.dataset.playing = String(playing);
       playbackLabel.textContent = playing ? "Pause" : "Start";
       const message = failed ? "Audio unavailable. Tap Start to retry." : "";
@@ -1427,25 +1428,84 @@
 
     function reportAudioError() {
       failed = true;
-      audio.pause();
+      isPlaying = false;
+      stopBeatSource();
       syncPlayback();
+    }
+
+    function getBeatPhase(now = audioContext?.currentTime || 0) {
+      return (phaseReference + (now - phaseReferenceTime) * playbackRate * trackBpm / 60) % 1;
+    }
+
+    function stopBeatSource() {
+      if (!beatSource) return;
+      try {
+        beatSource.stop();
+      } catch {
+        // The source may already have been stopped during an audio interruption.
+      }
+      beatSource.disconnect();
+      beatSource = null;
+    }
+
+    function restartBeatSource() {
+      if (!audioContext) return;
+
+      const now = audioContext.currentTime;
+      const phase = getBeatPhase(now);
+      if (!beatBuffer || loadedPitch !== preferences.pitch) {
+        beatBuffer = createBeatBuffer(preferences.pitch);
+        loadedPitch = preferences.pitch;
+      }
+
+      const previousSource = beatSource;
+      const source = audioContext.createBufferSource();
+      source.buffer = beatBuffer;
+      source.loop = true;
+      source.loopEnd = beatBuffer.duration;
+      source.playbackRate.value = playbackRate;
+      source.connect(audioContext.destination);
+      source.start(now, phase * 60 / trackBpm);
+      beatSource = source;
+      phaseReference = phase;
+      phaseReferenceTime = now;
+
+      if (previousSource) {
+        try {
+          previousSource.stop(now + .02);
+        } catch {
+          // The previous source may already be stopped during a restart.
+        }
+        previousSource.disconnect();
+      }
+    }
+
+    function scheduleSessionReset() {
+      clearTimeout(sessionResetTimer);
+      sessionResetTimer = setTimeout(() => {
+        sessionResetTimer = null;
+        if (!isPlaying) return;
+
+        // Restart the source only once per day and preserve the current beat
+        // phase so the 24-hour boundary is inaudible.
+        restartBeatSource();
+        scheduleSessionReset();
+      }, sessionDurationMs);
     }
 
     async function startPlayback() {
       const request = ++playRequest;
       failed = false;
       try {
-        if (loadedPitch !== preferences.pitch) {
-          const previousTrack = audio.getAttribute("src");
-          audio.src = createBeatTrack(preferences.pitch);
-          loadedPitch = preferences.pitch;
-          if (previousTrack) URL.revokeObjectURL(previousTrack);
-        } else if (audio.error) {
-          audio.load();
-        }
-        audio.playbackRate = audio.defaultPlaybackRate;
-        if (navigator.audioSession) navigator.audioSession.type = "playback";
-        await audio.play();
+        audioContext ||= new AudioContext({ latencyHint: "playback" });
+        await audioContext.resume();
+        if (request !== playRequest) return;
+        restartBeatSource();
+        isPlaying = true;
+        started = true;
+        updateMediaTitle();
+        scheduleSessionReset();
+        syncPlayback();
       } catch (error) {
         if (request === playRequest && error.name !== "AbortError") reportAudioError();
       }
@@ -1453,10 +1513,13 @@
 
     function pausePlayback() {
       playRequest++;
-      audio.pause();
+      isPlaying = false;
+      clearTimeout(sessionResetTimer);
+      sessionResetTimer = null;
+      if (audioContext?.state === "running") audioContext.suspend();
+      syncPlayback();
     }
 
-    audio.preservesPitch = false;
     setCadence(preferences.bpm);
     renderPresets();
     showPage();
@@ -1475,17 +1538,8 @@
     slower.addEventListener("click", () => selectCadence(slider.valueAsNumber - 1));
     faster.addEventListener("click", () => selectCadence(slider.valueAsNumber + 1));
     playback.addEventListener("click", () => {
-      if (audio.paused) startPlayback();
+      if (!isPlaying) startPlayback();
       else pausePlayback();
-    });
-    audio.addEventListener("play", () => {
-      started = true;
-      updateMediaTitle();
-      syncPlayback();
-    });
-    audio.addEventListener("pause", syncPlayback);
-    audio.addEventListener("error", () => {
-      if (audio.error) reportAudioError();
     });
     document.addEventListener("visibilitychange", refreshPulse);
     reduceMotion.addEventListener("change", refreshPulse);
