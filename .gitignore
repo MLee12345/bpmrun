@@ -1,0 +1,8 @@
+node_modules/
+.pnpm-store/
+.capacitor/
+www/
+ios/App/Pods/
+ios/App/DerivedData/
+*.xcuserstate
+xcuserdata/

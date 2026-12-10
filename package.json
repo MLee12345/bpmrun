@@ -1,0 +1,19 @@
+{
+  "name": "bpmrun",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A running metronome and track split timer for iPhone.",
+  "scripts": {
+    "prepare:web": "mkdir -p www && cp index.html www/index.html",
+    "sync": "pnpm prepare:web && cap sync ios",
+    "open:ios": "cap open ios",
+    "build:ios": "cap build ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "latest",
+    "@capacitor/ios": "latest"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "latest"
+  }
+}
